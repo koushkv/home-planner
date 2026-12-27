@@ -152,6 +152,14 @@ html,body{height:100dvh}
  .it span{font-size:12px;padding:5px 6px 6px}
 }
 @media(pointer:coarse){.it{touch-action:pan-y}.chips button{height:34px}}
+.paintbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px;display:grid;gap:8px}
+.paintbox .lh{margin:0;color:var(--ink);font-size:15px}
+.pnow{display:flex;align-items:center;gap:8px;font-size:14px}.pnow span{color:var(--mute)}
+#pChip,.pr .chip{width:22px;height:22px;border-radius:6px;box-shadow:0 0 0 1px var(--line);flex:none;display:inline-block}
+.fam{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:6px}.fam small{font-size:12px;color:var(--mute)}.fam .sw{margin:0;gap:5px}.fam .sw button{width:26px;height:26px}
+.pr{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}.pr span{flex:1;color:var(--mute)}.pr .all{margin-left:0}
+#pFin button{height:28px;font-size:13px;padding:0 9px}
+@media(max-width:820px){.fam{grid-template-columns:1fr}.fam .sw button{width:32px;height:32px}#pFin button{height:34px}}
 </style>
 </head>
 <body>
@@ -197,8 +205,13 @@ const BODY = `
       <div class="grid" id="items"></div>
     </div>
     <div class="pane" id="pRooms" hidden>
-      <div class="brush"><button id="brOn">🖌<span>Paint brush</span></button><div class="seg" role="group" aria-label="Brush paints"><button data-bk="paint" class="on">Walls</button><button data-bk="floor">Floors</button></div><input type="color" id="brCol" value="#d6e4ef" aria-label="Brush colour"><select id="brFl" aria-label="Brush floor" hidden></select></div>
-      <p class="note">With the brush on, click one wall in the view to paint just that wall, or click a floor to paint the whole room.</p>
+      <section class="paintbox" aria-label="Paint"><h4 class="lh">Paint</h4>
+        <div class="pnow"><i id="pChip"></i><b id="pName"></b><span id="pSheen"></span></div>
+        <div id="pFam"></div>
+        <div class="lr"><span>Finish</span><div class="seg" id="pFin" role="group" aria-label="Paint finish"><button data-sh="matt" class="on">Matt</button><button data-sh="satin">Satin</button><button data-sh="gloss">Gloss</button><button data-sh="texture">Texture</button></div></div>
+        <div class="brush"><label class="cl">Your own colour<input type="color" id="brCol" value="#efe9dc" aria-label="Your own colour"></label><button id="brOn">🖌<span>Paint brush</span></button><div class="seg" role="group" aria-label="Brush paints"><button data-bk="paint" class="on">Walls</button><button data-bk="floor">Floors</button></div><select id="brFl" aria-label="Brush floor" hidden></select></div>
+        <p class="note">Pick a shade and a finish. Then press "Paint this room" on a room below, or turn on the brush and click one wall in the view, or a floor to paint that whole room.</p>
+      </section>
       <p class="note">Sizes are inside the walls, in feet. Changing a size moves the rooms beyond it along, so other rooms keep their size. Or turn on Resize rooms and drag any wall.</p>
       <div class="tot" id="tot"></div>
       <div id="roomList"></div>
@@ -288,7 +301,18 @@ const KITCHEN = 2;
 const FLOORS = {vit: 'Vitrified tiles', marble: 'Marble', granite: 'Granite', wood: 'Wood planks', wet: 'Anti-skid tiles', bal: 'Terracotta', mosaic: 'Mosaic', cement: 'Polished cement', carpet: 'Carpet'};
 const FINISH = {paint: 'Paint', dado: 'Tiles to 4 ft, paint above', tile: 'Tiles to the ceiling'};
 const PAINTS = ['#efe9dc', '#f7f3ea', '#e9dfc9', '#e8d7a8', '#efd9d0', '#d9c2d9', '#dfe7e2', '#c9d8b6', '#d6e4ef', '#b7c9d9', '#8fa9b8', '#5f7d8a'];
-const defaultRooms = () => ROOMS.map((r, i) => ({floor: {tile: 'vit', wood: 'wood', wet: 'wet', bal: 'bal'}[r[5]], paint: '#efe9dc', finish: i === KITCHEN ? 'tile' : r[5] === 'wet' && r[0] !== 'Wash area' ? 'tile' : r[0] === 'Wash area' ? 'dado' : 'paint'}));
+const SHADES = [
+ ['Whites', [['Pure white', '#f7f6f2'], ['Off white', '#efe9dc'], ['Ivory', '#f3eddc'], ['Cream', '#efe6cf'], ['Linen', '#ece3d2'], ['Pearl grey', '#e6e4de']]],
+ ['Neutrals', [['Greige', '#d8d0c2'], ['Sand', '#dcc9a8'], ['Stone', '#c7bfb3'], ['Taupe', '#b5a593'], ['Warm grey', '#a9a29a'], ['Charcoal', '#4a4a48']]],
+ ['Warm', [['Peach', '#f3cfb4'], ['Apricot', '#efb98a'], ['Saffron', '#e8a33d'], ['Mustard', '#d9a93a'], ['Terracotta', '#c8714f'], ['Brick red', '#9c4a36']]],
+ ['Greens', [['Mint', '#cfe6d3'], ['Pistachio', '#c9dba0'], ['Sage', '#b9c8a8'], ['Olive', '#8a8f5a'], ['Teal', '#3f7f7a'], ['Forest green', '#3e5c45']]],
+ ['Blues', [['Sky blue', '#cfe2ef'], ['Duck egg', '#bfd8d2'], ['Aqua', '#9fd3d6'], ['Powder blue', '#b9cfe2'], ['Denim', '#5f7f9e'], ['Navy', '#2f3f5c']]],
+ ['Pinks and purples', [['Blush', '#efd0cc'], ['Rose', '#d9a3a8'], ['Coral', '#e6866f'], ['Lavender', '#cfc3df'], ['Lilac', '#bfa7cf'], ['Plum', '#6e4a63']]],
+];
+const SHEEN = {matt: 'Matt', satin: 'Satin', gloss: 'Gloss', texture: 'Texture'};
+const shadeName = hex => { for (const [, l] of SHADES) for (const [n, h] of l) if (h.toLowerCase() === String(hex).toLowerCase()) return n; return 'Your own colour'; };
+const paintMat = (c, sh) => sh === 'gloss' ? M(c, {r: 0.22}) : sh === 'satin' ? M(c, {r: 0.5}) : sh === 'texture' ? M(c, {r: 0.95, tex: 'stucco'}) : M(c, {r: 0.95});
+const defaultRooms = () => ROOMS.map((r, i) => ({floor: {tile: 'vit', wood: 'wood', wet: 'wet', bal: 'bal'}[r[5]], paint: '#efe9dc', sheen: 'matt', finish: i === KITCHEN ? 'tile' : r[5] === 'wet' && r[0] !== 'Wash area' ? 'tile' : r[0] === 'Wash area' ? 'dado' : 'paint'}));
 
 // ---------- item catalog (metres; front faces +z) ----------
 const CATS = [
@@ -400,7 +424,7 @@ function clean(o) {
   const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
   const dr = defaultRooms(), rooms = dr.map((d, i) => { const r = Array.isArray(o.rooms) && o.rooms[i]; if (!r || typeof r !== 'object') return d;
     const acc = {}; if (r.acc && typeof r.acc === 'object') for (const k of ['0', '1', '2', '3']) if (hex(r.acc[k])) acc[k] = r.acc[k];
-    return {floor: FLOORS[r.floor] ? r.floor : d.floor, paint: hex(r.paint) ? r.paint : d.paint, finish: FINISH[r.finish] ? r.finish : d.finish, ...(typeof r.name === 'string' && r.name.trim() ? {name: r.name.trim().slice(0, 30)} : {}), ...(hex(r.ceil) ? {ceil: r.ceil} : {}), ...(Object.keys(acc).length ? {acc} : {})}; });
+    return {floor: FLOORS[r.floor] ? r.floor : d.floor, paint: hex(r.paint) ? r.paint : d.paint, sheen: SHEEN[r.sheen] ? r.sheen : 'matt', finish: FINISH[r.finish] ? r.finish : d.finish, ...(typeof r.name === 'string' && r.name.trim() ? {name: r.name.trim().slice(0, 30)} : {}), ...(hex(r.ceil) ? {ceil: r.ceil} : {}), ...(Object.keys(acc).length ? {acc} : {})}; });
   const fw = (Array.isArray(o.fw) ? o.fw : []).filter(f => f && ['x0', 'y0', 'x1', 'y1'].every(k => num(f[k], -100, 300)) && (f.x0 === f.x1) !== (f.y0 === f.y1) && Math.abs(f.x1 - f.x0) + Math.abs(f.y1 - f.y0) >= 1 && Math.abs(f.x1 - f.x0) + Math.abs(f.y1 - f.y0) <= 80)
     .slice(0, 200).map((f, i) => ({id: 'w' + (i + 1), x0: Math.min(f.x0, f.x1), y0: Math.min(f.y0, f.y1), x1: Math.max(f.x0, f.x1), y1: Math.max(f.y0, f.y1), half: f.half ? 1 : 0, color: hex(f.color) ? f.color : '#efe9dc'}));
   const gone = (Array.isArray(o.gone) ? o.gone : []).filter((g, i, a) => g && Number.isInteger(g.w) && WALLS[g.w] && WALLS[g.w][4] === H && Number.isInteger(g.j) && junctions(g.w).slice(0, -1).includes(g.j) && a.findIndex(q => q && q.w === g.w && q.j === g.j) === i).map(g => ({w: g.w, j: g.j}));
@@ -464,7 +488,8 @@ function renderRooms() {
      <div class="wl"><input type="number" step="0.25" min="2" max="40" value="${fmt(w)}" data-dim="w" data-r="${i}" aria-label="${esc(r[0])} width in feet"><span>ft wide ×</span><input type="number" step="0.25" min="2" max="40" value="${fmt(l)}" data-dim="l" data-r="${i}" aria-label="${esc(r[0])} length in feet"><span>ft</span></div>
      <div class="fin"><label>Floor<select data-fl="${i}">${Object.entries(FLOORS).map(([k, v]) => `<option value="${k}"${S.rooms[i].floor === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label>Walls<select data-fi="${i}">${Object.entries(FINISH).map(([k, v]) => `<option value="${k}"${S.rooms[i].finish === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
-     <div class="sw" aria-label="${esc(r[0])} wall paint">${PAINTS.map(c => `<button data-pr="${i}" data-paint="${c}" class="${S.rooms[i].paint === c ? 'cur' : ''}" style="background:${c}" aria-label="Paint ${c}"></button>`).join('')}<input type="color" data-pc="${i}" value="${S.rooms[i].paint}" aria-label="Custom paint colour"><label class="cl" title="Ceiling colour">Ceiling<input type="color" data-cl="${i}" value="${S.rooms[i].ceil || '#f7f5f0'}" aria-label="Ceiling colour"></label>${S.rooms[i].acc ? `<button class="all" data-ca="${i}">Clear ${Object.keys(S.rooms[i].acc).length} accent wall${Object.keys(S.rooms[i].acc).length > 1 ? 's' : ''}</button>` : ''}<button class="all" data-all="${i}" title="Use this floor, wall finish and paint in every room except balconies">Use in all rooms</button></div></div>`;
+     <div class="pr"><i class="chip" style="background:${S.rooms[i].paint}"></i><span>${esc(shadeName(S.rooms[i].paint))}, ${SHEEN[S.rooms[i].sheen] || 'Matt'}</span><button class="all" data-pa="${i}">Paint this room</button></div>
+     <div class="sw"><label class="cl" title="Ceiling colour">Ceiling<input type="color" data-cl="${i}" value="${S.rooms[i].ceil || '#f7f5f0'}" aria-label="Ceiling colour"></label>${S.rooms[i].acc ? `<button class="all" data-ca="${i}">Clear ${Object.keys(S.rooms[i].acc).length} accent wall${Object.keys(S.rooms[i].acc).length > 1 ? 's' : ''}</button>` : ''}<button class="all" data-all="${i}" title="Use this room's floor, wall finish and paint in every room except the balconies">Use in all rooms</button></div></div>`;
   }).join('');
   $('tot').textContent = `Carpet area about ${Math.round(area)} sq ft`;
 }
@@ -632,10 +657,17 @@ function paintAt(cx, cy) {
   if (u.fw) { if (brushKind !== 'paint') { toast('Pick Walls on the brush to paint walls'); return true; } const f = fwById(u.fw); if (f.color === col) return true; pushUndo(); f.color = col; }
   else if (u.face) { if (brushKind !== 'paint') { toast('Click a floor to lay it'); return true; } const r = S.rooms[u.face.room], k = String(u.face.side); if (((r.acc && r.acc[k]) || r.paint) === col) return true; pushUndo();
     if (col === r.paint) { delete r.acc[k]; if (!Object.keys(r.acc).length) delete r.acc; } else r.acc = {...(r.acc || {}), [k]: col}; }
-  else if (u.room != null) { const r = S.rooms[u.room]; if (brushKind === 'paint') { if (r.paint === col && !r.acc) return true; pushUndo(); r.paint = col; delete r.acc; } else { if (r.floor === fl) return true; pushUndo(); r.floor = fl; } }
+  else if (u.room != null) { const r = S.rooms[u.room]; if (brushKind === 'paint') { if (r.paint === col && r.sheen === pSel.sh && !r.acc) return true; pushUndo(); r.paint = col; r.sheen = pSel.sh; delete r.acc; } else { if (r.floor === fl) return true; pushUndo(); r.floor = fl; } }
   buildHouse(); renderRooms(); touched(); return true;
 }
-let doorsOn = false, envK = 1;
+let doorsOn = false, envK = 1, pSel = {c: '#efe9dc', sh: 'matt'};
+try { const v = JSON.parse(localStorage.getItem('homeplanner.paint') || 'null'); if (v && /^#[0-9a-f]{6}$/i.test(v.c) && SHEEN[v.sh]) pSel = v; } catch (e) {}
+function renderPaint() {
+  $('pFam').innerHTML = SHADES.map(([fam, l]) => `<div class="fam"><small>${fam}</small><div class="sw">${l.map(([n, h]) => `<button data-shade="${h}" class="${h === pSel.c ? 'cur' : ''}" style="background:${h}" title="${n}" aria-label="${n}"></button>`).join('')}</div></div>`).join('');
+  $('pChip').style.background = pSel.c; $('pName').textContent = shadeName(pSel.c); $('pSheen').textContent = SHEEN[pSel.sh]; $('brCol').value = pSel.c;
+  document.querySelectorAll('[data-sh]').forEach(b => b.classList.toggle('on', b.dataset.sh === pSel.sh));
+  try { localStorage.setItem('homeplanner.paint', JSON.stringify(pSel)); } catch (e) {}
+}
 function floorEnv(k) { if (house) house.children.forEach(m => { if (m.userData.room != null && m.material) m.material.envMapIntensity = k; }); }
 function setDoors(on) {
   if (on) toolsOff('doors');
@@ -651,7 +683,9 @@ const walker = {x: 0, z: 0, yaw: PI, pitch: -0.05, vx: 0, vz: 0};
 const matCache = {};
 const LIN = c => new THREE.Color(c).convertSRGBToLinear();
 const srgb = t => { t.encoding = THREE.sRGBEncoding; return t; };
-function M(color, o = {}) { const k = color + JSON.stringify(o); return matCache[k] || (matCache[k] = new THREE.MeshStandardMaterial({color: LIN(color), roughness: o.r ?? 0.78, metalness: o.m ?? 0, transparent: !!o.op, opacity: o.op ?? 1, map: o.map || null, depthWrite: o.op ? false : true, envMapIntensity: envK})); }
+function M(color, o = {}) { const k = color + JSON.stringify(o); return matCache[k] || (matCache[k] = new THREE.MeshStandardMaterial({color: LIN(color), roughness: o.r ?? 0.78, metalness: o.m ?? 0, transparent: !!o.op, opacity: o.op ?? 1, map: o.map || (o.tex === 'stucco' ? stuccoTex() : null), depthWrite: o.op ? false : true, envMapIntensity: envK})); }
+let _stucco = null;
+function stuccoTex() { if (_stucco) return _stucco; const t = srgb(new THREE.CanvasTexture(noiseTex('#ffffff', ['#e4e4e4', '#d6d6d6', '#f0f0f0', '#cacaca'], 256, 16000))); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return _stucco = t; }
 function bx(g, w, h, d, mat, x, y, z, shadow = true) { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(w, 0.001), Math.max(h, 0.001), Math.max(d, 0.001)), mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; g.add(m); return m; }
 function cyl(g, rt, rb, h, mat, x, y, z, seg = 20) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; }
 function shade(hex, f) { const c = new THREE.Color(hex); c.offsetHSL(0, 0, f); return '#' + c.getHexString(); }
@@ -945,7 +979,7 @@ function buildHouse() {
   ROOMS.forEach((r, i) => {
     const fin = S.rooms[i], x0 = lineX(r[1]) + h, x1 = lineX(r[3]) - h, y0 = lineY(r[2]) + h, y1 = lineY(r[4]) - h;
     [[true, r[2], x0, x1, 1], [true, r[4], x0, x1, -1], [false, r[1], y0, y1, 1], [false, r[3], y0, y1, -1]].forEach(([horiz, li, a0, a1, side], k) => {
-      const pm = M((fin.acc && fin.acc[k]) || fin.paint, {r: 0.95});
+      const pm = paintMat((fin.acc && fin.acc[k]) || fin.paint, fin.sheen);
       WALLS.forEach((w, idx) => {
         if ((w[0] === 'h') !== horiz || w[1] !== li) return; const wi = wallInfo(w, idx), lo = Math.max(a0, wi.s), hi = Math.min(a1, wi.e); if (hi - lo < 0.05) return;
         const fc = wi.c + side * (h + tt / 2), split = fin.finish === 'tile' ? 9 : fin.finish === 'dado' ? 1.22 : 0;
@@ -1330,7 +1364,7 @@ async function start(hot) {
     if (d.dim) setRoomDim(+d.r, d.dim, parseFloat(t.value));
     else if (d.fl) setFinish(+d.fl, {floor: t.value}); else if (d.fi) setFinish(+d.fi, {finish: t.value}); else if (d.pc && /^#[0-9a-f]{6}$/i.test(t.value)) setFinish(+d.pc, {paint: t.value}); });
   $('roomList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.go && THREE) goRoom(+d.go); else if (d.paint) setFinish(+d.pr, {paint: d.paint}); else if (d.ca) setFinish(+d.ca, {acc: undefined}); else if (d.all) { const r = S.rooms[+d.all]; setFinish('all', {floor: r.floor, finish: r.finish, paint: r.paint}); toast('Used in every room except the balconies'); } });
+    if (d.go && THREE) goRoom(+d.go); else if (d.pa) { setFinish(+d.pa, {paint: pSel.c, sheen: pSel.sh, acc: undefined}); toast(`${roomName(+d.pa)} painted ${shadeName(pSel.c)}, ${SHEEN[pSel.sh].toLowerCase()}`); } else if (d.ca) setFinish(+d.ca, {acc: undefined}); else if (d.all) { const r = S.rooms[+d.all]; setFinish('all', {floor: r.floor, finish: r.finish, paint: r.paint, sheen: r.sheen}); toast('Used in every room except the balconies'); } });
   renderOps(); renderWalls();
   $('tWalls').onclick = () => { showTab('Walls'); if (THREE && mode === 'design' && !wallsOn) setWalls(true); };
   $('wallb').onclick = () => setWalls(!wallsOn);
@@ -1340,8 +1374,12 @@ async function start(hot) {
     if (b.dataset.restore) { pushUndo(); S.gone = S.gone.filter((g, n) => n !== +b.dataset.restore); buildHouse(); renderWalls(); renderOps(); touched(); toast('Wall restored'); }
     if (b.dataset.fw) { if (!wallsOn) setWalls(true); wDrawOn = false; wsel = {fw: b.dataset.fw}; buildHouse(); renderWalls(); renderInsp(); tip(); } });
   $('brFl').innerHTML = Object.entries(FLOORS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  renderPaint();
+  $('pFam').addEventListener('click', e => { const b = e.target.closest('[data-shade]'); if (!b) return; pSel.c = b.dataset.shade; renderPaint(); });
+  $('pFin').addEventListener('click', e => { const b = e.target.closest('[data-sh]'); if (!b) return; pSel.sh = b.dataset.sh; renderPaint(); });
+  $('brCol').addEventListener('input', e => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) { pSel.c = e.target.value.toLowerCase(); renderPaint(); } });
   $('brOn').onclick = () => { if (!THREE) return; if (mode !== 'design') setMode('design'); setBrush(!brush); };
-  document.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => { brushKind = b.dataset.bk; document.querySelectorAll('[data-bk]').forEach(x => x.classList.toggle('on', x === b)); $('brCol').hidden = brushKind !== 'paint'; $('brFl').hidden = brushKind !== 'floor'; if (!brush && THREE) setBrush(true); });
+  document.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => { brushKind = b.dataset.bk; document.querySelectorAll('[data-bk]').forEach(x => x.classList.toggle('on', x === b));  $('brFl').hidden = brushKind !== 'floor'; if (!brush && THREE) setBrush(true); });
   $('pDoors').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !THREE) return;
     if (b.dataset.place) { if (mode !== 'design') setMode('design'); if (!doorsOn) setDoors(true); placing = placing === b.dataset.place ? null : b.dataset.place; opSel = null; buildHouse(); renderOps(); renderInsp(); tip(); return; }
     if (b.dataset.op) { if (mode !== 'design') setMode('design'); if (!doorsOn) setDoors(true); selectOp(b.dataset.op); const o = opById(b.dataset.op), {hz} = opRange(o), a = along(hz, o.ref) + o.off + o.wd / 2, c = along(!hz, WALLS[o.w][1]);
